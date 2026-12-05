@@ -251,3 +251,35 @@ StepRange(0, 6, 2)
 - Возвращает сохранённое значение.
 
 Состояние обоих итераторов после каждого шага:
+<table>
+    <tr>
+        <th>Действие</th>
+        <th>it1.current</th>
+        <th>it2.current</th>
+    </tr>
+    <tr>
+        <td>Начало</td>
+        <td>0</td>
+        <td>0</td>
+    </tr>
+    <tr>
+        <td>next(it1)</td>
+        <td>2 </td>
+        <td>0 </td>
+    </tr>
+    <tr>
+        <td>next(it2)</td>
+        <td>2</td>
+        <td>2</td>
+    </tr>
+    <tr>
+        <td>next(it1)</td>
+        <td>4 </td>
+        <td>2 </td>
+    </tr>
+    <tr>
+        <td>next(it2)</td>
+        <td>4 </td>
+        <td>4 </td>
+    </tr>
+</table>
