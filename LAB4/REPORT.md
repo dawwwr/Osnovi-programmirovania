@@ -636,40 +636,8 @@ Submission(student_id='S001', laboratory_id='LAB1', attempt=2, score=90.0, comme
 ### Анализ архитектуры
 1. Диаграмма классов
    
-classDiagram
-    class Submission {
-        +student_id: str
-        +laboratory_id: str
-        +attempt: int
-        +score: float
-        +comment: str
-        +post_init()
-    }
-
-    class Student {
-        +student_id: str
-        +name: str
-        -submissions: list
-        +add_submission()
-        +average_score
-        +best_score(laboratory_id)
-        +sorted_submissions()
-        +from_full_name(student_id, full_name)
-        +is_valid_id(student_id)
-        +len()
-        +iter()
-    }
-
-    class Course {
-        -students: dict
-        +add_student()
-        +get_student(student_id)
-        +submit(submission)
-        +top_students(limit)
-        +contains(student_id)
-        +len()
-        +iter()
-    }
-
-    Course "1" *-- "0..*" Student : contains
-    Student "1" *-- "0..*" Submission : contains
+```mermaid
+flowchart LR
+    Start([Старт]) --> Process[Обработка данных]
+    Process --> End([Финиш])
+```
