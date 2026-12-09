@@ -638,6 +638,401 @@ Submission(student_id='S001', laboratory_id='LAB1', attempt=2, score=90.0, comme
    
 ```mermaid
 flowchart LR
-    Start([Старт]) --> Process[Обработка данных]
-    Process --> End([Финиш])
+    Start([Course(учебный курс)]) --> Process[Student(студенты)]
+    Process --> End([Submission(попытки сдачи лабораторной])
 ```
+2. В программе используется композиция.
+- Объект `Course` содержит несколько объектов `Student`, а каждый объект `Student` содержит несколько объектов `Submission`.
+Таким образом, система строится из взаимосвязанных объектов: курс объединяет студентов, а студенты хранят свои попытки сдачи лабораторных работ.
+3. Почему наследование `Student` и `Submission` некорректно
+- Наследование используется, когда один класс является разновидностью другого. Студент не является лабораторной работой, а лабораторная работа не является студентом. Это самостоятельные сущности с разными характеристиками. Поэтому между классами Student и Submission используется композиция, а не наследование.
+4. Инварианты классов
+Submission:
+- идентификаторы студента и лабораторной работы не могут быть пустыми;
+- номер попытки должен быть положительным;
+- оценка должна находиться в диапазоне от 0 до 100.
+
+Student:
+- идентификатор и имя не должны быть пустыми;
+- студент может добавлять только собственные работы;
+- внутренний список работ защищён от изменения через свойство submissions.
+
+Course:
+- в курсе могут находиться только объекты класса Student;
+- идентификаторы студентов должны быть уникальными;
+- отправить работу можно только от зарегистрированного студента.
+
+5. Примеры использования стандартных функций
+- Функция `len()`:
+```python
+len(student) #кол-во попыток сдачи 
+len(course) #кол-во студентов курса
+```
+Метод `__len__()` позволяет использовать стандартную функцию `len()` для объектов классов `Student` и `Course`.
+
+- Функция `iter()`
+```python
+iterator = iter(student1)
+print(next(iterator))
+# либо циклом
+for submission in student1:
+    print(submission)
+```
+Метод `__iter__()` позволяет обходить работы студента.
+
+- Оператор `in`
+```python
+print('S001' in course)
+```
+Оператор `in` проверяет наличие студента в курсе с помощью метода `__contains__()`
+## Задание 5. Расширяемый журнал учебного курса
+В программе создан абстрактный базовый класс CourseEvent.
+Он содержит:
+- свойство student_id;
+- свойство created_at, хранящее время создания события;
+- абстрактный метод describe().
+
+От базового класса наследуются четыре типа событий:
+- SubmissionEvent — сдача лабораторной работы;
+- AttendanceEvent — посещение занятия;
+- CommentEvent — текстовая обратная связь;
+- DeadlineEvent — срок сдачи работы.
+
+Каждый класс реализует собственный метод `describe()`, который возвращает текстовое описание события.
+
+Код:
+```python
+from abc import ABC, abstractmethod
+from datetime import datetime
+from dataclasses import dataclass
+@dataclass
+class Submission:
+    student_id: str
+    laboratory_id: str
+    attempt: int
+    score: float
+    comment: str = ""
+    def __post_init__(self):
+        if not self.student_id.strip():
+            raise ValueError("ID студента не может быть пустым")
+        if not self.laboratory_id.strip():
+            raise ValueError("ID лабораторной не может быть пустым")
+        if self.attempt <= 0:
+            raise ValueError("Номер попытки должен быть положительным")
+        if not 0 <= self.score <= 100:
+            raise ValueError("Оценка должна быть от 0 до 100")
+# Общий абстрактный класс событий
+class CourseEvent(ABC):
+    def __init__(self, created_at=None):
+        self._created_at = created_at or datetime.now()
+    @property
+    def created_at(self):
+        return self._created_at
+    @property
+    @abstractmethod
+    def student_id(self):
+        pass
+    @abstractmethod
+    def describe(self) -> str:
+        pass
+# Событие сдачи лабораторной
+class SubmissionEvent(CourseEvent):
+    def __init__(self, submission: Submission, created_at=None):
+        super().__init__(created_at)
+        self.submission = submission
+    @property
+    def student_id(self):
+        return self.submission.student_id
+    def describe(self):
+        return (f"Студент {self.student_id} сдал {self.submission.laboratory_id}, попытка №{self.submission.attempt}, оценка: {self.submission.score}")
+# Событие посещения занятия
+class AttendanceEvent(CourseEvent):
+    def __init__(self, student_id, lesson, present=True, created_at=None):
+        super().__init__(created_at)
+        self._student_id = student_id
+        self.lesson = lesson
+        self.present = present
+    @property
+    def student_id(self):
+        return self._student_id
+    def describe(self):
+        status = "присутствовал" if self.present else "отсутствовал"
+        return f"Студент {self.student_id} {status} на занятии {self.lesson}"
+# Событие текстового комментария
+class CommentEvent(CourseEvent):
+    def __init__(self, student_id, text, created_at=None):
+        super().__init__(created_at)
+        self._student_id = student_id
+        self.text = text
+    @property
+    def student_id(self):
+        return self._student_id
+    def describe(self):
+        return f"Комментарий студенту {self.student_id}: {self.text}"
+# Новое событие — срок сдачи
+class DeadlineEvent(CourseEvent):
+    def __init__(self, student_id, title, deadline, created_at=None):
+        super().__init__(created_at)
+        self._student_id = student_id
+        self.title = title
+        self.deadline = deadline
+    @property
+    def student_id(self):
+        return self._student_id
+    def describe(self):
+        return (f"Студенту {self.student_id} назначен срок сдачи {self.title}: {self.deadline}")
+# Журнал событий
+class CourseJournal:
+    def __init__(self):
+        self.__events = []
+    def add_event(self, event):
+        if not isinstance(event, CourseEvent):
+            raise TypeError("Ожидается объект CourseEvent")
+        self.__events.append(event)
+    def __len__(self):
+        return len(self.__events)
+    def __iter__(self):
+        return iter(tuple(self.__events))
+    def __getitem__(self, index):
+        if isinstance(index, slice):
+            return tuple(self.__events[index])
+        return self.__events[index]
+    def __str__(self):
+        return f"Журнал курса: {len(self)} событий"
+    def __repr__(self):
+        return f"CourseJournal(events={self.__events!r})"
+    def events_for_student(self, student_id):
+        for event in self.__events:
+            if event.student_id == student_id:
+                yield event
+    def events_by_type(self, event_type):
+        if not isinstance(event_type, type) or not issubclass(event_type, CourseEvent):
+            raise TypeError("Нужен класс события, наследующий CourseEvent")
+        for event in self.__events:
+            if isinstance(event, event_type):
+                yield event
+    def summary(self):
+        result = {}
+        for event in self.__events:
+            name = type(event).__name__
+            result[name] = result.get(name, 0) + 1
+        return {
+            "total": len(self.__events),
+            "by_type": result
+        }
+# Полиморфная временная шкала
+def render_timeline(events) -> str:
+    lines = []
+    for event in events:
+        time = event.created_at.strftime("%d.%m.%Y %H:%M:%S")
+        lines.append(f"[{time}] {event.describe()}")
+    return "\n".join(lines)
+# Отдельный итерируемый объект оценок
+class ScoreView:
+    def __init__(self, journal):
+        self.journal = journal
+    def __iter__(self):
+        for event in self.journal:
+            if isinstance(event, SubmissionEvent):
+                yield event.submission.score
+# Ленивое представление с фильтром
+class FilteredJournalView:
+    def __init__(self, journal, predicate):
+        self.journal = journal
+        self.predicate = predicate
+    def __iter__(self):
+        for event in self.journal:
+            if self.predicate(event):
+                yield event
+# Именованная функция для фильтрации
+def is_attendance(event):
+    return isinstance(event, AttendanceEvent)
+journal = CourseJournal()
+# Создаём события для трёх студентов
+journal.add_event(SubmissionEvent(Submission("S001", "LAB1", 1, 70.0)))
+journal.add_event(AttendanceEvent("S001", "Математика"))
+journal.add_event(CommentEvent("S001", "Хорошая работа"))
+journal.add_event(SubmissionEvent(Submission("S001", "LAB1", 2, 90.0)))
+journal.add_event(AttendanceEvent("S002", "Программирование"))
+journal.add_event(SubmissionEvent(Submission("S002", "LAB2", 1, 85.0)))
+journal.add_event(CommentEvent("S002", "Нужно исправить ошибки"))
+journal.add_event(AttendanceEvent("S003", "Математика", False))
+journal.add_event(SubmissionEvent(Submission("S003", "LAB1", 1, 95.0)))
+journal.add_event(CommentEvent("S003", "Отличный результат"))
+# Дополнительное событие — срок сдачи
+journal.add_event(DeadlineEvent("S001", "LAB3", "20.12.2026"))
+# 1. Информация о журнале
+print(journal)
+print("Количество событий:", len(journal))
+# 2. Обход всех событий
+print("\nВсе события:")
+for event in journal:
+    print(event.describe())
+# 3. События конкретного студента
+print("\nСобытия студента S001:")
+for event in journal.events_for_student("S001"):
+    print(event.describe())
+# 4. События конкретного типа
+print("\nПосещения:")
+for event in journal.events_by_type(AttendanceEvent):
+    print(event.describe())
+# 5. Срез журнала
+print("\nПервые три события:")
+for event in journal[:3]:
+    print(event.describe())
+# 6. Временная шкала
+print("\nВременная шкала:")
+print(render_timeline(journal))
+# 7. Статистика оценок
+scores = ScoreView(journal)
+score_values = list(scores)
+if score_values:
+    print("\nОценки:", score_values)
+    print("Количество оценок:", len(score_values))
+    print("Средняя оценка:", sum(score_values) / len(score_values))
+    print("Максимальная оценка:", max(score_values))
+# Повторный обход ScoreView
+print("Повторный обход:", list(scores))
+# 8. Фильтрация именованной функцией
+attendance_view = FilteredJournalView(journal, is_attendance)
+print("\nФильтрация именованной функцией:")
+for event in attendance_view:
+    print(event.describe())
+# 9. Фильтрация через lambda
+high_score_view = FilteredJournalView(journal, lambda event: (isinstance(event, SubmissionEvent) and event.submission.score >= 90))
+print("\nОценки от 90:")
+for event in high_score_view:
+    print(event.describe())
+# 10. Повторный обход FilteredJournalView
+print("\nПовторный обход представления:")
+for event in attendance_view:
+    print(event.describe())
+# 11. Сводка
+print("\nСтатистика журнала:")
+print(journal.summary())
+```
+Результат:
+```text
+Журнал курса: 11 событий
+Количество событий: 11
+
+Все события:
+Студент S001 сдал LAB1, попытка №1, оценка: 70.0
+Студент S001 присутствовал на занятии Математика
+Комментарий студенту S001: Хорошая работа
+Студент S001 сдал LAB1, попытка №2, оценка: 90.0
+Студент S002 присутствовал на занятии Программирование
+Студент S002 сдал LAB2, попытка №1, оценка: 85.0
+Комментарий студенту S002: Нужно исправить ошибки
+Студент S003 отсутствовал на занятии Математика
+Студент S003 сдал LAB1, попытка №1, оценка: 95.0
+Комментарий студенту S003: Отличный результат
+Студенту S001 назначен срок сдачи LAB3: 20.12.2026
+
+События студента S001:
+Студент S001 сдал LAB1, попытка №1, оценка: 70.0
+Студент S001 присутствовал на занятии Математика
+Комментарий студенту S001: Хорошая работа
+Студент S001 сдал LAB1, попытка №2, оценка: 90.0
+Студенту S001 назначен срок сдачи LAB3: 20.12.2026
+
+Посещения:
+Студент S001 присутствовал на занятии Математика
+Студент S002 присутствовал на занятии Программирование
+Студент S003 отсутствовал на занятии Математика
+
+Первые три события:
+Студент S001 сдал LAB1, попытка №1, оценка: 70.0
+Студент S001 присутствовал на занятии Математика
+Комментарий студенту S001: Хорошая работа
+
+Временная шкала:
+[09.12.2026 14:30:27] Студент S001 сдал LAB1, попытка №1, оценка: 70.0
+[09.12.2026 14:30:27] Студент S001 присутствовал на занятии Математика
+[09.12.2026 14:30:27] Комментарий студенту S001: Хорошая работа
+[09.12.2026 14:30:27] Студент S001 сдал LAB1, попытка №2, оценка: 90.0
+[09.12.2026 14:30:27] Студент S002 присутствовал на занятии Программирование
+[09.12.2026 14:30:27] Студент S002 сдал LAB2, попытка №1, оценка: 85.0
+[09.12.2026 14:30:27] Комментарий студенту S002: Нужно исправить ошибки
+[09.12.2026 14:30:27] Студент S003 отсутствовал на занятии Математика
+[09.12.2026 14:30:27] Студент S003 сдал LAB1, попытка №1, оценка: 95.0
+[09.12.2026 14:30:27] Комментарий студенту S003: Отличный результат
+[09.12.2026 14:30:27] Студенту S001 назначен срок сдачи LAB3: 20.12.2026
+
+Оценки: [70.0, 90.0, 85.0, 95.0]
+Количество оценок: 4
+Средняя оценка: 85.0
+Максимальная оценка: 95.0
+Повторный обход: [70.0, 90.0, 85.0, 95.0]
+
+Фильтрация именованной функцией:
+Студент S001 присутствовал на занятии Математика
+Студент S002 присутствовал на занятии Программирование
+Студент S003 отсутствовал на занятии Математика
+
+Оценки от 90:
+Студент S001 сдал LAB1, попытка №2, оценка: 90.0
+Студент S003 сдал LAB1, попытка №1, оценка: 95.0
+
+Повторный обход представления:
+Студент S001 присутствовал на занятии Математика
+Студент S002 присутствовал на занятии Программирование
+Студент S003 отсутствовал на занятии Математика
+
+Статистика журнала:
+{'total': 11, 'by_type': {'SubmissionEvent': 4, 'AttendanceEvent': 3, 'CommentEvent': 3, 'DeadlineEvent': 1}}
+```
+### Класс CourseJournal
+Класс `CourseJournal` предназначен для хранения событий учебного курса.
+
+Реализованы следующие возможности:
+- добавление событий в порядке их создания;
+- получение количества событий через `len()`;
+- перебор событий с помощью `for`;
+- получение элемента или среза через `__getitem__()`;
+- человекочитаемое и отладочное представление через `__str__()` и `__repr__()`;
+- генератор событий конкретного студента;
+- генератор событий определённого типа;
+- получение сводной статистики через summary().
+
+Внутренний список событий является приватным.
+### Полиморфная обработка событий
+Функция `render_timeline(events)` формирует временную шкалу событий. Она обращается к общему интерфейсу каждого объекта — свойству `created_at` и методу `describe()`. Функция не проверяет каждый конкретный тип события. Благодаря этому новые типы событий можно добавлять без изменения функции.
+### Класс ScoreView
+ScoreView является отдельным итерируемым объектом. Он проходит по журналу и возвращает только оценки из событий типа SubmissionEvent. Оценки не сохраняются в отдельный список внутри объекта. Они выдаются по одной при обходе. Объект поддерживает повторный обход, поскольку каждый вызов __iter__() начинает новый проход по журналу.
+
+### Класс FilteredJournalView
+FilteredJournalView предоставляет ленивое представление журнала.
+При создании объекта передаются:
+- исходный журнал;
+- функция-предикат, определяющая, какие события нужно оставить.
+
+Реализована фильтрация с помощью именованной функции и lambda. Отфильтрованные события не сохраняются в отдельном списке. При каждом новом обходе фильтрация выполняется заново.
+
+### Сравнение механизмов расширения поведения
+- Наследование
+
+Используется в иерархии событий. Классы `SubmissionEvent`, `AttendanceEvent`, `CommentEvent` и `DeadlineEvent` наследуются от `CourseEvent`. Это позволяет задать общий интерфейс и создавать разные типы событий с одинаковым набором обязательных методов и свойств.
+
+- Композиция
+
+Используется в `SubmissionEvent`, который содержит объект `Submission`, созданный в предыдущем задании. Также `CourseJournal` хранит коллекцию объектов событий. Композиция позволяет объединять готовые объекты, не дублируя их данные и функциональность.
+
+- Протоколы Python
+
+Используются специальные методы `__len__()`, `__iter__()` и `__getitem__()`. Благодаря им журнал поддерживает стандартные операции Python: подсчёт элементов, перебор и доступ по индексу. Класс `ScoreView` также реализует протокол итерируемого объекта. Его можно обходить несколько раз.
+
+### Практическое расширение
+В программу добавлен новый тип `DeadlineEvent`. Он наследуется от `CourseEvent` и реализует собственный метод `describe()`. При этом функция `render_timeline()` не изменялась. Она автоматически обрабатывает новое событие через общий интерфейс. Также создан класс `FilteredJournalView`, который позволяет получать события по заданному условию без создания дополнительного списка.
+### Проверка
+В демонстрационном сценарии созданы три студента и более десяти событий разных типов.
+Проверены:
+- две попытки сдачи одной лабораторной работы;
+- получение событий конкретного студента;
+- фильтрация событий по типу;
+- получение среза журнала;
+- формирование временной шкалы;
+- вычисление статистики оценок;
+- повторный обход ScoreView;
+- фильтрация через именованную функцию и lambda;
+- повторный обход FilteredJournalView.
