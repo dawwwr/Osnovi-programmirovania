@@ -635,6 +635,7 @@ Submission(student_id='S001', laboratory_id='LAB1', attempt=2, score=90.0, comme
 
 ### Анализ архитектуры
 1. Диаграмма классов
+   
 classDiagram
     class Submission {
         +student_id: str
