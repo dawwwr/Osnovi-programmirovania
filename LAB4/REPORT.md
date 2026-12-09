@@ -300,3 +300,309 @@ StepRange(0, 6, 2)
 - O(1) — постоянное количество памяти, потому что объект хранит только три параметра: начало, конец и шаг. Он не создаёт и не хранит список всех элементов.
 
 ### Задание 3. Генераторы и ленивый конвейер
+Запускаем код:
+```python
+
+from collections import deque
+import tracemalloc
+# 1. Основные генераторы
+def read_measurements(lines):
+    """Преобразует непустые строки в вещественные числа."""
+    for line in lines:
+        if line.strip():
+            yield float(line)
+def filter_range(values, minimum: float, maximum: float):
+    """Пропускает значения из закрытого диапазона."""
+    for value in values:
+        if minimum <= value <= maximum:
+            yield value
+def moving_average(values, window_size: int):
+    """Вычисляет скользящее среднее."""
+    if window_size <= 0:
+        raise ValueError("Размер окна должен быть положительным")
+    window = deque()
+    total = 0
+    for value in values:
+        if len(window) == window_size:
+            total -= window.popleft()
+        window.append(value)
+        total += value
+        if len(window) == window_size:
+            yield total / window_size
+# 2. Исходные данные
+raw_lines = ["10.0", "", "12.5", "100.0", "11.5", "13.0", "9.5"]
+# 3. Создание конвейера
+def create_pipeline(lines):
+    numbers = read_measurements(lines)
+    filtered = filter_range(numbers, 9, 15)
+    return moving_average(filtered, 3)
+pipeline = create_pipeline(raw_lines)
+print("Первые два значения:")
+print(next(pipeline))
+print(next(pipeline))
+print("Оставшиеся значения:")
+remaining = list(pipeline)
+print(remaining)
+print("Повторный обход:")
+print(list(pipeline))
+print("Новый конвейер:")
+new_pipeline = create_pipeline(raw_lines)
+print(list(new_pipeline))
+# 4. Дополнительные включения
+squares_even = [x ** 2 for x in range(1, 21) if x % 2 == 0]
+print("Квадраты четных чисел:", squares_even)
+lengths = {
+    len(line) for line in raw_lines if line.strip()
+}
+print("Длины непустых строк:", lengths)
+squares_dict = {
+    x: x ** 2 for x in range(1, 11)
+}
+print("Словарь квадратов:", squares_dict)
+squares_generator = (
+    x ** 2 for x in range(1, 1_000_001)
+)
+print("Сумма квадратов:", sum(squares_generator))
+```
+Результат:
+```text
+Первые два значения:
+11.333333333333334
+12.333333333333334
+Оставшиеся значения:
+[11.333333333333334]
+Повторный обход:
+[]
+Новый конвейер:
+[11.333333333333334, 12.333333333333334, 11.333333333333334]
+Квадраты четных чисел: [4, 16, 36, 64, 100, 144, 196, 256, 324, 400]
+Длины непустых строк: {3, 4, 5}
+Словарь квадратов: {1: 1, 2: 4, 3: 9, 4: 16, 5: 25, 6: 36, 7: 49, 8: 64, 9: 81, 10: 100}
+Сумма квадратов: 333333833333500000
+```
+В ходе выполнения задания были реализованы генераторы для чтения измерений, фильтрации значений и вычисления скользящего среднего. На основе этих функций был создан ленивый конвейер обработки данных. Промежуточные результаты не преобразуются в списки, что позволяет обрабатывать данные постепенно. Была проверена работа генераторов с помощью `next()`, а также поведение после исчерпания генератора и при создании нового конвейера. Дополнительно были реализованы списковое, множественное и словарное включения, а также генераторное выражение.
+# Практическое расширение
+Запускаем код:
+```python
+def take(n, iterable):
+    """Возвращает первые n элементов."""
+    if n < 0:
+        raise ValueError("n не может быть отрицательным")
+    iterator = iter(iterable)
+    for _ in range(n):
+        try:
+            yield next(iterator)
+        except StopIteration:
+            return
+def drop(n, iterable):
+    """Пропускает первые n элементов."""
+    if n < 0:
+        raise ValueError("n не может быть отрицательным")
+    iterator = iter(iterable)
+    for _ in range(n):
+        try:
+            next(iterator)
+        except StopIteration:
+            return
+    for value in iterator:
+        yield value
+def batch(iterable, size):
+    """Разбивает последовательность на пакеты."""
+    if size <= 0:
+        raise ValueError("Размер пакета должен быть положительным")
+    iterator = iter(iterable)
+    while True:
+        current_batch = []
+        for _ in range(size):
+            try:
+                current_batch.append(next(iterator))
+            except StopIteration:
+                break
+        if not current_batch:
+            return
+        yield current_batch
+# 6. Проверка take, drop и batch
+numbers = [1, 2, 3, 4, 5, 6, 7]
+print("take:", list(take(3, numbers)))
+print("drop:", list(drop(3, numbers)))
+print("batch:", list(batch(numbers, 2)))
+# 7. Объединение batch с конвейером
+pipeline = create_pipeline(raw_lines)
+batches = batch(pipeline, 2)
+print("Пакеты измерений:")
+for item in batches:
+    print(item)
+# 8. Сравнение памяти через tracemalloc
+def lazy_processing(n):
+    source = range(n)
+    pipeline = moving_average(filter_range(source, 0, n), 10)
+    return sum(pipeline)
+def list_processing(n):
+    source = list(range(n))
+    filtered = [value for value in source if 0 <= value <= n]
+    averages = list(moving_average(filtered, 10))
+    return sum(averages)
+def measure_memory(function, n):
+    tracemalloc.start()
+    function(n)
+    current, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    return peak / 1024
+n = 100_000
+lazy_memory = measure_memory(lazy_processing, n)
+list_memory = measure_memory(list_processing, n)
+print("Память ленивого конвейера:",
+      round(lazy_memory, 2), "KB")
+print("Память списочного варианта:",
+      round(list_memory, 2), "KB")
+print("Разница:",
+      round(list_memory / lazy_memory, 2), "раз")
+```
+Результат:
+```text
+take: [1, 2, 3]
+drop: [4, 5, 6, 7]
+batch: [[1, 2], [3, 4], [5, 6], [7]]
+Пакеты измерений:
+[11.333333333333334, 12.333333333333334]
+[11.333333333333334]
+Память ленивого конвейера: 1.38 KB
+Память списочного варианта: 7417.6 KB
+Разница: 5375.53 раз
+```
+В практическом расширении созданы генераторы `take()`, `drop()` и `batch()`, которые позволяют выбирать, пропускать и группировать элементы без загрузки всего источника в память. Для сравнения эффективности использовалась библиотека `tracemalloc`. С её помощью были измерены пиковые затраты памяти ленивого конвейера и варианта с созданием промежуточных списков из 100 000 элементов. В результате было установлено, что генераторы позволяют уменьшить потребление памяти при обработке больших последовательностей, поскольку данные вычисляются постепенно.
+## Задание 4. Модель предметной области
+Запускаем код:
+```python
+from dataclasses import dataclass
+@dataclass
+class Submission:
+    student_id: str
+    laboratory_id: str
+    attempt: int
+    score: float
+    comment: str = ""
+    def __post_init__(self):
+        if not self.student_id.strip():
+            raise ValueError("ID студента не может быть пустым")
+        if not self.laboratory_id.strip():
+            raise ValueError("ID лабораторной не может быть пустым")
+        if self.attempt <= 0:
+            raise ValueError("Номер попытки должен быть положительным")
+        if not 0 <= self.score <= 100:
+            raise ValueError("Оценка должна быть от 0 до 100")
+class Student:
+    def __init__(self, student_id: str, name: str):
+        if not self.is_valid_id(student_id):
+            raise ValueError("Некорректный ID студента")
+        if not name.strip():
+            raise ValueError("Имя студента не может быть пустым")
+        self.student_id = student_id
+        self.name = name
+        self.__submissions = []
+    @staticmethod
+    def is_valid_id(student_id: str) -> bool:
+        return isinstance(student_id, str) and bool(student_id.strip())
+    @classmethod
+    def from_full_name(cls, student_id: str, full_name: str):
+        return cls(student_id, full_name.strip())
+    def add_submission(self, submission: Submission):
+        if not isinstance(submission, Submission):
+            raise TypeError("Ожидается объект Submission")
+        if submission.student_id != self.student_id:
+            raise ValueError("Работа принадлежит другому студенту")
+        self.__submissions.append(submission)
+    @property
+    def submissions(self):
+        return tuple(self.__submissions)
+    @property
+    def average_score(self):
+        if not self.__submissions:
+            return 0.0
+        return sum(s.score for s in self.__submissions) / len(self.__submissions)
+    def best_score(self, laboratory_id):
+        scores = [s.score for s in self.__submissions if s.laboratory_id == laboratory_id]
+        return max(scores) if scores else None
+    def sorted_submissions(self):
+        return sorted(self.__submissions, key=lambda s: (s.attempt, s.score))
+    def __len__(self):
+        return len(self.__submissions)
+    def __iter__(self):
+        return iter(self.submissions)
+    def __str__(self):
+        return f"Студент {self.name}, ID: {self.student_id}"
+    def __repr__(self):
+        return (f"Student(student_id={self.student_id!r}, name={self.name!r}, submissions={self.__submissions!r})")
+class Course:
+    def __init__(self):
+        self.__students = {}
+    def add_student(self, student: Student):
+        if not isinstance(student, Student):
+            raise TypeError("Ожидается объект Student")
+        if student.student_id in self.__students:
+            raise ValueError("Студент уже зарегистрирован")
+        self.__students[student.student_id] = student
+    def get_student(self, student_id):
+        if student_id not in self.__students:
+            raise KeyError("Студент не найден")
+        return self.__students[student_id]
+    def submit(self, submission: Submission):
+        student = self.get_student(submission.student_id)
+        student.add_submission(submission)
+    def top_students(self, limit=3):
+        if limit < 0:
+            raise ValueError("Количество студентов не может быть отрицательным")
+        return sorted(self.__students.values(), key=lambda student: student.average_score, reverse=True)[:limit]
+    def __contains__(self, student_id):
+        return student_id in self.__students
+    def __len__(self):
+        return len(self.__students)
+    def __iter__(self):
+        return iter(self.__students.values())
+course = Course()
+student1 = Student.from_full_name("S001", "Анна Иванова")
+student2 = Student("S002", "Иван Петров")
+course.add_student(student1)
+course.add_student(student2)
+course.submit(Submission("S001", "LAB1", 1, 75.0, "Есть ошибки"))
+course.submit(Submission("S001", "LAB1", 2, 90.0, "Исправлено"))
+course.submit(Submission("S002", "LAB1", 1, 85.0))
+print(student1)
+print(repr(student1))
+print("Попыток:", len(student1))
+print("Средний балл:", student1.average_score)
+print("Лучший результат:", student1.best_score("LAB1"))
+print("Студентов на курсе:", len(course))
+print("Есть ли S001:", "S001" in course)
+print("\nРаботы студента:")
+for submission in student1:
+    print(submission)
+print("\nОтсортированные работы:")
+for submission in student1.sorted_submissions():
+    print(submission)
+print("\nТоп студентов:")
+for student in course.top_students():
+    print(student.name, student.average_score)
+```
+Результат:
+```text
+Студент Анна Иванова, ID: S001
+Student(student_id='S001', name='Анна Иванова', submissions=[Submission(student_id='S001', laboratory_id='LAB1', attempt=1, score=75.0, comment='Есть ошибки'), Submission(student_id='S001', laboratory_id='LAB1', attempt=2, score=90.0, comment='Исправлено')])
+Попыток: 2
+Средний балл: 82.5
+Лучший результат: 90.0
+Студентов на курсе: 2
+Есть ли S001: True
+
+Работы студента:
+Submission(student_id='S001', laboratory_id='LAB1', attempt=1, score=75.0, comment='Есть ошибки')
+Submission(student_id='S001', laboratory_id='LAB1', attempt=2, score=90.0, comment='Исправлено')
+
+Отсортированные работы:
+Submission(student_id='S001', laboratory_id='LAB1', attempt=1, score=75.0, comment='Есть ошибки')
+Submission(student_id='S001', laboratory_id='LAB1', attempt=2, score=90.0, comment='Исправлено')
+
+Топ студентов:
+Иван Петров 85.0
+Анна Иванова 82.5
+```
