@@ -1,0 +1,39 @@
+{
+    "students": [
+        {
+            "student_id": "s002",
+            "full_name": "Пётр Иванов",
+            "group": "P3120",
+            "registration_date": "2026-12-19",
+            "is_active": true
+        },
+        {
+            "student_id": "s004",
+            "full_name": "Иван Петров",
+            "group": "P3120",
+            "registration_date": "2026-12-20",
+            "is_active": true
+        }
+    ],
+    "laboratories": [
+        {
+            "laboratory_id": "lab_02",
+            "title": "Циклы Python",
+            "description": "",
+            "max_score": 100.0,
+            "deadline": null,
+            "tags": []
+        }
+    ],
+    "submissions": [
+        {
+            "student_id": "s002",
+            "laboratory_id": "lab_02",
+            "attempt": 1,
+            "score": 90.0,
+            "submitted_at": "2026-12-19T12:12:02.261054",
+            "comment": "",
+            "status": "rejected"
+        }
+    ]
+}
