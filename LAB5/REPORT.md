@@ -1,4 +1,5 @@
 # Лабораторная работа № 5. Итоговое консольное приложение «CourseTracker»
+```mermaid
 classDiagram
     class Student {
         +str student_id
@@ -88,3 +89,4 @@ classDiagram
     CourseTrackerError <|-- DuplicateError
     CourseTrackerError <|-- NotFoundError
     CourseTrackerError <|-- StorageError
+```
